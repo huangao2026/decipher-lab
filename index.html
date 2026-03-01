@@ -1,0 +1,268 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Shield, 
+  Zap, 
+  Terminal,
+  Loader2,
+  Camera,
+  Upload,
+  Image as ImageIcon,
+  RotateCcw,
+  Maximize2,
+  Cpu,
+  Scan
+} from 'lucide-react';
+
+/**
+ * Global Configuration
+ */
+const apiKey = ""; // 运行时自动注入
+
+const App = () => {
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState(null);
+  const [terminalLogs, setTerminalLogs] = useState([]);
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [base64Image, setBase64Image] = useState(null);
+  
+  const terminalEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const addLog = (msg) => {
+    setTerminalLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${msg}`].slice(-8));
+  };
+
+  useEffect(() => {
+    addLog("初始化多模态视觉破译内核...");
+    addLog("Gemini 2.5 Flash 视觉协议已挂载...");
+    addLog("等待视觉样本注入 (支持 JPG/PNG)...");
+  }, []);
+
+  useEffect(() => {
+    terminalEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [terminalLogs]);
+
+  // 处理文件上传并转为 Base64
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSelectedImage(reader.result);
+        setBase64Image(reader.result.split(',')[1]);
+        addLog(`视觉样本已捕获: ${file.name} (${(file.size/1024).toFixed(1)}KB)`);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // 调用 Gemini 2.5 Flash 进行视觉分析
+  const analyzeImage = async () => {
+    if (!base64Image) return;
+
+    setLoading(true);
+    setResults(null);
+    addLog("启动拓扑对撞：正在将像素转换为符号逻辑...");
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: "你是一个跨文明拓扑破译专家。分析这张图片中的符号、结构或元素，用‘拓扑破译’的专业语气告诉我它的：1. 核心符号 2. 跨文明逻辑对撞（例如与甲骨文、苏美尔文字的关联） 3. 原始工程能效评价。请以 JSON 格式返回，包含字段：symbol, logic, meaning, efficiency" },
+              { inlineData: { mimeType: "image/png", data: base64Image } }
+            ]
+          }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+
+      const data = await response.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parsed = JSON.parse(text);
+      
+      setResults(parsed);
+      addLog("视觉对撞成功。报告已生成。");
+    } catch (error) {
+      addLog("错误：视觉神经元连接中断。");
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const reset = () => {
+    setSelectedImage(null);
+    setBase64Image(null);
+    setResults(null);
+    addLog("系统重置，等待新指令。");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#050505] text-[#D4AF37] font-mono p-4 md:p-8 selection:bg-[#D4AF37] selection:text-black">
+      
+      {/* Header */}
+      <header className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center mb-8 border-b border-[#D4AF37]/20 pb-4">
+        <div className="flex items-center gap-4">
+          <div className="p-2 border-2 border-[#D4AF37] rotate-45">
+            <Scan className="-rotate-45" size={24} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black tracking-tighter uppercase">Visual Topology Lab</h1>
+            <p className="text-[10px] text-[#AA8A2E] tracking-[0.3em]">GEMINI 2.5 FLASH MULTIMODAL ENGINE</p>
+          </div>
+        </div>
+        <div className="flex gap-4 mt-4 md:mt-0">
+          <div className="h-8 w-px bg-[#D4AF37]/20 invisible md:visible"></div>
+          <div className="text-right">
+            <div className="text-[10px] opacity-50 uppercase">System Status</div>
+            <div className="text-xs text-green-500 font-bold tracking-widest">ENCRYPTED // ONLINE</div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        {/* Left: Input & Image Processing */}
+        <div className="lg:col-span-7 space-y-6">
+          
+          <div className="bg-[#121212] border border-[#D4AF37]/30 p-1 relative group">
+            <div className="absolute top-4 left-4 z-20 flex gap-2">
+               <span className="bg-[#D4AF37] text-black text-[9px] font-bold px-2 py-0.5 uppercase">Vision Intake</span>
+            </div>
+            
+            {/* Image Preview / Upload Zone */}
+            <div 
+              onClick={() => !selectedImage && fileInputRef.current.click()}
+              className={`relative h-[400px] flex flex-col items-center justify-center border-2 border-dashed border-[#D4AF37]/10 hover:border-[#D4AF37]/40 transition-all cursor-pointer overflow-hidden ${selectedImage ? 'border-none' : ''}`}
+            >
+              {selectedImage ? (
+                <>
+                  <img src={selectedImage} className="w-full h-full object-cover opacity-80" alt="Sample" />
+                  {/* Scanning Animation Line */}
+                  {loading && (
+                    <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#D4AF37]/40 to-transparent h-20 w-full animate-scan z-10"></div>
+                  )}
+                  <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-all"></div>
+                </>
+              ) : (
+                <div className="text-center space-y-4">
+                  <Camera size={48} className="mx-auto opacity-20 group-hover:opacity-100 transition-all" />
+                  <p className="text-xs uppercase tracking-widest opacity-40">点击拍摄或上传样本照片</p>
+                </div>
+              )}
+            </div>
+
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              className="hidden" 
+              accept="image/*" 
+              onChange={handleFileChange} 
+            />
+
+            {/* Controls */}
+            <div className="flex border-t border-[#D4AF37]/30">
+              <button 
+                onClick={analyzeImage}
+                disabled={!base64Image || loading}
+                className="flex-grow py-4 bg-[#D4AF37] text-black font-black uppercase text-sm hover:bg-white disabled:opacity-20 transition-all flex items-center justify-center gap-2"
+              >
+                {loading ? <Loader2 className="animate-spin" /> : <Zap size={18} />}
+                {loading ? "正在解析像素拓扑..." : "启动视觉逻辑对撞"}
+              </button>
+              <button 
+                onClick={reset}
+                className="px-6 border-l border-[#D4AF37]/30 hover:bg-red-900/20 text-[#D4AF37]"
+              >
+                <RotateCcw size={18} />
+              </button>
+            </div>
+          </div>
+
+          {/* Logs */}
+          <div className="bg-black border border-[#D4AF37]/20 p-4 h-40 overflow-y-auto font-mono text-[10px] space-y-1">
+            {terminalLogs.map((log, i) => (
+              <div key={i} className="flex gap-2">
+                <span className="opacity-30 tracking-tighter">[{i}]</span>
+                <span className={log.includes('成功') ? 'text-green-500' : ''}>{log}</span>
+              </div>
+            ))}
+            <div ref={terminalEndRef} />
+          </div>
+        </div>
+
+        {/* Right: Decipherment Results */}
+        <div className="lg:col-span-5">
+          <div className="h-full border border-[#D4AF37]/30 bg-[#121212] flex flex-col">
+            <div className="p-6 flex-grow">
+              <div className="flex justify-between items-center mb-6 border-b border-[#D4AF37]/20 pb-4">
+                <h2 className="text-xs tracking-widest uppercase text-[#AA8A2E]">Topology Report</h2>
+                <Cpu size={14} className="opacity-40" />
+              </div>
+
+              {!results ? (
+                <div className="h-64 flex flex-col items-center justify-center opacity-20 grayscale">
+                  <ImageIcon size={64} strokeWidth={1} />
+                  <p className="mt-4 text-[10px] uppercase tracking-tighter">Waiting for visual input...</p>
+                </div>
+              ) : (
+                <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
+                  <section>
+                    <label className="text-[9px] uppercase text-[#AA8A2E] font-bold">识别目标 / Target</label>
+                    <div className="text-2xl font-serif text-white border-l-2 border-[#D4AF37] pl-3 mt-1">
+                      {results.symbol}
+                    </div>
+                  </section>
+
+                  <section>
+                    <label className="text-[9px] uppercase text-[#AA8A2E] font-bold">对撞逻辑 / Cross-Logic</label>
+                    <p className="text-xs text-[#E0E0E0] mt-1 leading-relaxed">
+                      {results.logic}
+                    </p>
+                  </section>
+
+                  <section className="bg-black/40 p-3 border border-[#D4AF37]/10">
+                    <label className="text-[9px] uppercase text-[#AA8A2E] font-bold">解构报告 / Decipherment</label>
+                    <p className="text-xs text-[#D4AF37] mt-2 italic">
+                      "{results.meaning}"
+                    </p>
+                  </section>
+
+                  <div className="flex justify-between items-end pt-4">
+                    <div>
+                       <label className="text-[9px] uppercase text-[#AA8A2E] font-bold block mb-1">能效评估</label>
+                       <span className="text-xl font-black bg-[#D4AF37] text-black px-2">{results.efficiency}</span>
+                    </div>
+                    <div className="text-[10px] opacity-30">
+                      SIG_DATA_VERIFIED
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-[#D4AF37]/10 text-[#D4AF37] text-[10px] flex justify-between">
+              <span>MODULE: VISION_DECODER_2.5</span>
+              <span>© 2024 TOPOLOGY_LAB</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes scan {
+          0% { top: 0; }
+          100% { top: 100%; }
+        }
+        .animate-scan {
+          animation: scan 2s linear infinite;
+        }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
